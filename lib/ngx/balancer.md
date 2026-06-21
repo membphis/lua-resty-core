@@ -14,6 +14,7 @@ Table of Contents
 * [Description](#description)
 * [Methods](#methods)
     * [get_last_failure](#get_last_failure)
+    * [get_last_send_state](#get_last_send_state)
     * [recreate_request](#recreate_request)
     * [set_current_peer](#set_current_peer)
     * [bind_to_local_addr](#bind_to_local_addr)
@@ -383,6 +384,30 @@ For stream module, `status_code` will always be 0 (ngx.OK) and is provided for c
 When the current attempt is the first attempt for the current downstream request (which means
 there is no previous attempts at all), this
 method always returns a single `nil` value.
+
+[Back to TOC](#table-of-contents)
+
+get_last_send_state
+-------------------
+**syntax:** *state_name, bytes_sent, err = balancer.get_last_send_state()*
+
+**context:** *balancer_by_lua&#42;*
+
+Retrieves how much of the upstream request was sent during the previous attempt when the `next_upstream`
+retrying mechanism is in action. This method is currently available in the HTTP subsystem.
+
+The first return value is one of the following state names:
+* `"none"`
+    No request bytes were sent to the previous upstream peer. The second return value is `0`.
+* `"partial"`
+    Some request bytes were sent to the previous upstream peer, but the request body was not fully sent.
+* `"complete"`
+    The full request body was sent to the previous upstream peer.
+
+The second return value is the number of bytes sent to the previous upstream peer. When the current
+attempt is the first attempt for the current downstream request, this method returns `"none", 0`.
+
+In case of an error, this function returns `nil`, `nil`, and a string describing the error.
 
 [Back to TOC](#table-of-contents)
 
