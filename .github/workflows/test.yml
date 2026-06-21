@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - feat/balancer-send-state
   pull_request:
     branches:
       - master
@@ -51,6 +52,8 @@ jobs:
       TEST_NGINX_RESOLVER: 8.8.4.4
       LUACHECK_VER: 0.21.1
       NGINX_VERSION: ${{ matrix.nginx }}
+      LUA_NGINX_MODULE_REPO: https://github.com/membphis/lua-nginx-module.git
+      LUA_NGINX_MODULE_BRANCH: codex/balancer-last-send-state
 
     steps:
       - name: Checkout
@@ -101,7 +104,7 @@ jobs:
           git clone https://github.com/openresty/openresty.git ../openresty
           git clone https://github.com/openresty/openresty-devel-utils.git
           git clone https://github.com/simpl/ngx_devel_kit.git ../ndk-nginx-module
-          git clone https://github.com/openresty/lua-nginx-module.git ../lua-nginx-module
+          git clone -b "$LUA_NGINX_MODULE_BRANCH" "$LUA_NGINX_MODULE_REPO" ../lua-nginx-module
           git clone https://github.com/openresty/no-pool-nginx.git ../no-pool-nginx
           git clone https://github.com/openresty/echo-nginx-module.git ../echo-nginx-module
           git clone https://github.com/openresty/lua-resty-lrucache.git
