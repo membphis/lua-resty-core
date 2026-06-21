@@ -1001,3 +1001,112 @@ Hello world!
 --- response_body chomp
 ok
 --- no_check_leak
+
+
+
+=== TEST 23: get last send state (connect failed without bytes)
+--- skip_nginx: 4: < 1.7.5
+--- http_config
+    lua_package_path "$TEST_NGINX_LUA_PACKAGE_PATH";
+
+    proxy_next_upstream error timeout invalid_header http_500 http_502 http_503 http_504 http_403 http_404;
+    proxy_next_upstream_tries 10;
+
+    upstream backend {
+        server 0.0.0.1;
+        keepalive 0;
+        balancer_by_lua_block {
+            local b = require "ngx.balancer"
+
+            local state, bytes = b.get_last_send_state()
+            print("last send state: ", state, " ", bytes)
+
+            if not ngx.ctx.tries then
+                ngx.ctx.tries = 0
+                local ok, err = b.set_more_tries(1)
+                if not ok then
+                    return error("failed to set more tries: ", err)
+                elseif err then
+                    ngx.log(ngx.WARN, "set more tries: ", err)
+                end
+            end
+
+            ngx.ctx.tries = ngx.ctx.tries + 1
+            assert(b.set_current_peer("127.0.0.3", 12345))
+        }
+    }
+--- config
+    location = /t {
+        proxy_pass http://backend/back;
+    }
+--- request
+GET /t
+--- response_body_like: 502 Bad Gateway
+--- error_code: 502
+--- grep_error_log eval: qr{last send state: \S+ \d+}
+--- grep_error_log_out
+last send state: none 0
+last send state: none 0
+
+--- no_error_log
+[warn]
+
+
+
+=== TEST 24: get last send state (complete request body)
+--- skip_nginx: 4: < 1.7.5
+--- http_config
+    lua_package_path "$TEST_NGINX_LUA_PACKAGE_PATH";
+
+    proxy_next_upstream error timeout invalid_header http_500 http_502 http_503 http_504 http_403 http_404;
+    proxy_next_upstream_tries 10;
+
+    upstream backend {
+        server 0.0.0.1;
+        keepalive 0;
+        balancer_by_lua_block {
+            local b = require "ngx.balancer"
+
+            local state, bytes = b.get_last_send_state()
+            print("last send state: ", state, " ", bytes)
+
+            if not ngx.ctx.tries then
+                ngx.ctx.tries = 0
+                local ok, err = b.set_more_tries(1)
+                if not ok then
+                    return error("failed to set more tries: ", err)
+                elseif err then
+                    ngx.log(ngx.WARN, "set more tries: ", err)
+                end
+            end
+
+            ngx.ctx.tries = ngx.ctx.tries + 1
+            assert(b.set_current_peer("127.0.0.1", tonumber(ngx.var.server_port)))
+        }
+    }
+--- config
+    location = /t {
+        proxy_pass http://backend/back;
+    }
+
+    location = /back {
+        content_by_lua_block {
+            ngx.req.read_body()
+            ngx.status = 500
+            ngx.say("fail")
+        }
+    }
+--- request
+POST /t
+hello
+--- response_body
+fail
+--- error_code: 500
+--- grep_error_log eval: qr{last send state: \S+ \d+}
+--- grep_error_log_out eval
+qr{\Alast send state: none 0
+last send state: complete [1-9]\d*
+\z}
+
+--- no_error_log
+[warn]

@@ -12,6 +12,7 @@ local errmsg = base.get_errmsg_ptr()
 local FFI_OK = base.FFI_OK
 local FFI_ERROR = base.FFI_ERROR
 local int_out = ffi.new("int[1]")
+local long_out = ffi.new("long[1]")
 local get_request = base.get_request
 local get_string_buf = base.get_string_buf
 local get_size_ptr = base.get_size_ptr
@@ -26,6 +27,7 @@ local ngx_lua_ffi_balancer_set_current_peer
 local ngx_lua_ffi_balancer_enable_keepalive
 local ngx_lua_ffi_balancer_set_more_tries
 local ngx_lua_ffi_balancer_get_last_failure
+local ngx_lua_ffi_balancer_get_last_send_state
 local ngx_lua_ffi_balancer_set_timeouts -- used by both stream and http
 local ngx_lua_ffi_balancer_set_upstream_tls
 local ngx_lua_ffi_balancer_bind_to_local_addr
@@ -46,6 +48,9 @@ if subsystem == 'http' then
 
     int ngx_http_lua_ffi_balancer_get_last_failure(ngx_http_request_t *r,
         int *status, char **err);
+
+    int ngx_http_lua_ffi_balancer_get_last_send_state(ngx_http_request_t *r,
+        long *bytes, char **err);
 
     int ngx_http_lua_ffi_balancer_set_timeouts(ngx_http_request_t *r,
         long connect_timeout, long send_timeout,
@@ -73,6 +78,9 @@ if subsystem == 'http' then
 
     ngx_lua_ffi_balancer_get_last_failure =
         C.ngx_http_lua_ffi_balancer_get_last_failure
+
+    ngx_lua_ffi_balancer_get_last_send_state =
+        C.ngx_http_lua_ffi_balancer_get_last_send_state
 
     ngx_lua_ffi_balancer_set_timeouts =
         C.ngx_http_lua_ffi_balancer_set_timeouts
@@ -137,6 +145,13 @@ local peer_state_names = {
     [1] = "keepalive",
     [2] = "next",
     [4] = "failed",
+}
+
+
+local send_state_names = {
+    [0] = "none",
+    [1] = "partial",
+    [2] = "complete",
 }
 
 
@@ -283,6 +298,31 @@ function _M.get_last_failure()
     end
 
     return peer_state_names[state] or "unknown", int_out[0]
+end
+
+
+if subsystem == "http" then
+    function _M.get_last_send_state()
+        local r = get_request()
+        if not r then
+            error("no request found")
+        end
+
+        local state = ngx_lua_ffi_balancer_get_last_send_state(r, long_out,
+                                                               errmsg)
+
+        if state == FFI_ERROR then
+            return nil, nil, ffi_str(errmsg[0])
+        end
+
+        return send_state_names[state] or "unknown", tonumber(long_out[0])
+    end
+
+else
+    function _M.get_last_send_state()
+        error("'get_last_send_state' not yet implemented in " .. subsystem ..
+              " subsystem", 2)
+    end
 end
 
 
